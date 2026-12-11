@@ -296,6 +296,7 @@
       <button class="btn btn-green" onclick="exportSiteExcel()">📊 Download Excel (formulas + graphs)</button>
       <button class="btn btn-wa" onclick="submitViaWhatsApp()">📲 Submit via WhatsApp</button>
       <button class="btn btn-secondary" onclick="submitViaEmail()">✉️ Submit via Email</button>
+      <button class="btn btn-wa" onclick="sendFullData()">📤 Send full data to supervisor</button>
     </div>
     <div style="margin-top:8px; font-size:11px; color:#475569;">
       <strong>Supervisor Webhook URL (Optional):</strong> Leave blank for offline CSV / WhatsApp / Email submission, or paste a Google Apps Script / Kobo / API endpoint below to POST JSON directly.
@@ -1262,6 +1263,31 @@ window.addEventListener('load', () => {
 });
 const blankSite = newBlankSite;
 newBlankSite = function () { blankSite.apply(this, arguments); autoGPS(); };
+</script>
+<script>
+// One CSV with every saved site and all 15 readings per replicate
+function fullDataCsv(list) {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const keys = ['siteId','surveyDate','enumerator','soilUnit','depthInterval','latitude','longitude','altitudeMasl','crs','easting','northing','method','radiusCm','dBottomCm','plankCm','dWtCm','vbLayerCase','notes','geoMeanK','cvPercent','faoClass','timestamp'];
+  const rows = [[...keys, 'rep', 'rep_K_m_day', ...STD_TIMES.map(t => `reading_cm_${t}s`)]];
+  list.forEach(x => x.repDepths.forEach((d, k) => rows.push([...keys.map(n => x[n]), k + 1, x.repKs[k], ...d])));
+  return '\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n');
+}
+async function sendFullData() {
+  const list = getSavedSites();
+  if (!list.length) { alert('Tap Save Offline first, then send.'); return; }
+  const who = (list[0].enumerator || 'enumerator').replace(/[^\p{L}\p{N}]+/gu, '_');
+  const name = `HC_full_data_${who}_${todayStr()}.csv`;
+  const file = new File([fullDataCsv(list)], name, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file), link = document.createElement('a');
+  link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  alert(`Saved ${name} to Downloads. Attach it as a Document in WhatsApp or email.`);
+}
 </script>
 </body>
 </html>
