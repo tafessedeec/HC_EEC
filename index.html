@@ -160,10 +160,11 @@
         <input type="text" id="siteId" value="SMU-01">
       </div>
     </div>
+    <div style="border:2px solid #8EA9DB; border-radius:8px; padding:8px; margin-bottom:8px;"><strong>Soil description (type it here)</strong><div class="grid-2"><div><label>Horizon</label><input type="text" id="mHorizon" placeholder="e.g. Ap, Bt"></div><div><label>Field texture</label><input type="text" id="mTexture" placeholder="e.g. Clay loam"></div><div><label>Munsell colour</label><input type="text" id="mColour" placeholder="e.g. 10YR 3/2"></div><div><label>Field pH</label><input type="text" id="mPh" placeholder="e.g. 6.5"></div></div></div>
     <div class="grid-2" style="margin-bottom:8px;">
       <div>
-        <label>Soil Group / Horizon</label>
-        <input type="text" id="soilUnit" placeholder="e.g., Haplic Luvisol - Bt">
+        <label>Soil Group (type or pick)</label>
+        <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
       </div>
       <div>
         <label>Target Depth Interval (cm)</label>
@@ -758,6 +759,7 @@ function buildCurrentPayload() {
     northing: document.getElementById('northInput').value,
     method: currentMethod,
     soilGrids: currentSoil(),
+    manualSoil: Object.fromEntries(MANUAL.map(([id]) => [id, document.getElementById(id).value.trim()])),
     readings: JSON.parse(JSON.stringify({ PORCHET: blankReps(), VAN_BEERS: blankReps(), ...Object.fromEntries(Object.entries(store).filter(e => e[1])), [currentMethod]: repDepths })),
     geom: Object.fromEntries(GEOM.map(id => [id, document.getElementById(id).value])),
     porchetInput: 'h',
@@ -835,6 +837,7 @@ function loadSite(idx) {
   repDepths = s.repDepths || blankReps();
   store = { PORCHET: null, VAN_BEERS: null, ...(s.readings || {}) };
   soil = s.soilGrids || null; showSoil();
+  MANUAL.forEach(([id]) => { document.getElementById(id).value = (s.manualSoil || {})[id] || ''; });
   Object.entries(s.geom || {}).forEach(([id, v]) => { document.getElementById(id).value = v; });
   recalculateAll();
   toggleSection('queuePanel');
@@ -848,6 +851,7 @@ function deleteSite(idx) {
 }
 
 function newBlankSite() {
+  MANUAL.forEach(([id]) => { document.getElementById(id).value = ''; });
   soil = null; showSoil();
   store = { PORCHET: null, VAN_BEERS: null };
   const nextNum = getSavedSites().length + 1;
@@ -943,7 +947,7 @@ function exportSiteExcel() {
   for (let k = 0; k < 3; k++) { sm['B' + (13 + k)] = Ks[k]; sm['C' + (13 + k)] = isP ? pd[k].r2 : vd[k].C; }
   const files = Object.assign({}, XLSX_TEMPLATE, {
     'xl/worksheets/sheet2.xml': sheet,
-    'xl/worksheets/sheet1.xml': soilRows(bothSummary(applyCached(XLSX_TEMPLATE['xl/worksheets/sheet1.xml'], sm), pd, vd, [hasData(p.readings.PORCHET), hasData(p.readings.VAN_BEERS)]), p.soilGrids),
+    'xl/worksheets/sheet1.xml': soilRows(bothSummary(applyCached(XLSX_TEMPLATE['xl/worksheets/sheet1.xml'], sm), pd, vd, [hasData(p.readings.PORCHET), hasData(p.readings.VAN_BEERS)]), p.soilGrids, p.manualSoil),
     'xl/worksheets/sheet3.xml': addBanner(applyCached(XLSX_TEMPLATE['xl/worksheets/sheet3.xml'], pm), 'A3', hasData(p.readings.PORCHET)),
     'xl/worksheets/sheet4.xml': addBanner(applyCached(XLSX_TEMPLATE['xl/worksheets/sheet4.xml'], vmap), 'A4', hasData(p.readings.VAN_BEERS)) });
   const url = URL.createObjectURL(makeZip(files));
@@ -1310,6 +1314,7 @@ async function sendFullData() {
 <script>
 // SoilGrids 2.0 (ISRIC): modelled 250 m estimates, not a field description
 var soil = null;
+var MANUAL = [['mHorizon', 'Horizon'], ['mTexture', 'Field texture'], ['mColour', 'Munsell colour'], ['mPh', 'Field pH']];
 const SG = 'https://rest.isric.org/soilgrids/v2.0/';
 const SG_PROPS = ['clay', 'sand', 'silt', 'phh2o', 'soc', 'bdod', 'cec'];
 const coordKey = () => `${document.getElementById('latInput').value},${document.getElementById('lonInput').value}`;
@@ -1344,16 +1349,20 @@ async function fetchSoil() {
   if (currentSoil()) { showSoil(); return; }
   if (!navigator.onLine) { showSoil('No internet. Save the site, then load it and tap the SoilGrids button when online.'); return; }
   showSoil('Getting SoilGrids data…');
-  const get = async u => { const r = await fetch(SG + u, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const get = async (u, again = true) => {
+    try { const r = await fetch(SG + u, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    catch (e) { if (!again) return null; await new Promise(done => setTimeout(done, 15000)); return get(u, false); }
+  };
   try {
     const at = `lon=${lon}&lat=${lat}`;
     const m = (document.getElementById('depthInterval').value.match(/\d+(\.\d+)?/g) || [0, 30]).map(Number);
     const top = m[0], bottom = m[1] > top ? m[1] : top + 30;
     const [cls, prop] = await Promise.all([get(`classification/query?${at}&number_classes=3`),
       get(`properties/query?${at}&value=mean&` + SG_PROPS.map(x => 'property=' + x).join('&'))]);
+    if (!cls && !prop) throw new Error('no data');
     if (coordKey() !== key) return;
     const values = {};
-    prop.properties.layers.forEach(l => {
+    (prop ? prop.properties.layers : []).forEach(l => {
       let sum = 0, w = 0;
       l.depths.forEach(d => {
         const o = Math.min(bottom, d.range.bottom_depth) - Math.max(top, d.range.top_depth);
@@ -1361,20 +1370,21 @@ async function fetchSoil() {
       });
       if (w) values[l.name] = Number((sum / w / l.unit_measure.d_factor).toFixed(2));
     });
-    const wrb = (cls.wrb_class_probability || []).map(c => `${c[0]} ${c[1]}%`).join(', ') || cls.wrb_class_name || 'No data';
+    const wrb = (cls?.wrb_class_probability || []).map(c => `${c[0]} ${c[1]}%`).join(', ') || cls?.wrb_class_name || 'No data';
     soil = { key, wrb, depth: `${top}-${bottom} cm`, values };
     const unit = document.getElementById('soilUnit');
-    if (!unit.value && cls.wrb_class_name) unit.value = `${cls.wrb_class_name} (SoilGrids estimate)`;
+    if (!unit.value && cls?.wrb_class_name) unit.value = `${cls.wrb_class_name} (SoilGrids estimate)`;
     showSoil();
   } catch (e) {
-    showSoil('SoilGrids did not respond. Tap the button again in a minute, or type the soil unit.');
+    showSoil('SoilGrids is not responding. Type the soil in the Soil description boxes.');
   }
 }
-function soilRows(xml, g) {
+function soilRows(xml, g, man) {
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const lines = g ? [['SoilGrids 2.0 modelled estimates (ISRIC, 250 m)', ''], ...soilLines(g)] : [];
   const rows = lines.map((l, i) => `<row r="${31 + i}">` + l.map((v, j) => `<c r="${'AB'[j]}${31 + i}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join('') + '</row>').join('');
-  return xml.replace('</sheetData>', rows + '</sheetData>');
+  const own = MANUAL.filter(([id]) => man && man[id]).map(([id, label], i) => `<row r="${45 + i}"><c r="A${45 + i}" t="inlineStr"><is><t>Field ${esc(label.replace('Field ', ''))}</t></is></c><c r="B${45 + i}" t="inlineStr"><is><t>${esc(man[id])}</t></is></c></row>`).join('');
+  return xml.replace('</sheetData>', rows + own + '</sheetData>');
 }
 </script>
 </body>
