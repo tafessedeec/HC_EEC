@@ -16,6 +16,8 @@ Chrome blocks GPS when the app is opened as a file on the phone, so it must be o
 - The app’s code will be public. Sites saved in the app stay on the phone unless you send them.
 
 ## GPS
+- Latitude, longitude, altitude, easting and northing are locked and only filled by the GPS button. Use the External GPS device box to type readings from another device.
+- Land cover from Sentinel-2 fills automatically after a GPS fix with internet. Type the field observation in the Land use / cover box.
 - GPS starts automatically when the app opens with no coordinates, or when you start a new blank site. Tap **📍 GPS** to retry.
 - If permission was denied, tap the icon beside the address bar and allow Location. Also check that phone location is on.
 - If altitude stays empty, the phone did not supply it. Enter it manually.
