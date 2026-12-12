@@ -1,4 +1,4 @@
-const CACHE = 'ir-kostiakov-v1';
+const CACHE = 'porchet-v1';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html'])));
@@ -10,5 +10,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
-  }).catch(() => caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true }))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
