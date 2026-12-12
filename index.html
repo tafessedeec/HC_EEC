@@ -160,18 +160,6 @@
         <input type="text" id="siteId" value="SMU-01">
       </div>
     </div>
-    <div class="grid-2" style="margin-bottom:8px;"><div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-secondary" onclick="fetchLulc()">🛰️ Get land cover</button></div><div><label>Land use / cover (field observation)</label><input type="text" id="landUse"></div></div>
-    <div style="border:2px solid #8EA9DB; border-radius:8px; padding:8px; margin-bottom:8px;"><strong>Soil description (type it here)</strong><div class="grid-2"><div><label>Horizon</label><input type="text" id="mHorizon" placeholder="e.g. Ap, Bt"></div><div><label>Field texture</label><input type="text" id="mTexture" placeholder="e.g. Clay loam"></div><div><label>Munsell colour</label><input type="text" id="mColour" placeholder="e.g. 10YR 3/2"></div><div><label>Field pH</label><input type="text" id="mPh" placeholder="e.g. 6.5"></div></div></div>
-    <div class="grid-2" style="margin-bottom:8px;">
-      <div>
-        <label>Soil Group (type or pick)</label>
-        <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
-      </div>
-      <div>
-        <label>Target Depth Interval (cm)</label>
-        <input type="text" id="depthInterval" value="60 - 110 cm">
-      </div>
-    </div>
     <div class="grid-2" style="margin-bottom:8px;">
       <div>
         <label>Survey Date</label>
@@ -215,11 +203,23 @@
         <input type="number" step="any" id="northInput" readonly style="background:#E2E8F0" placeholder="996000">
       </div>
     </div>
-    <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
+    <div id="gpsStatus" style="font-size:11px; color:#64748B; margin-top:6px;">Lat/Lon are always WGS 84; Easting/Northing follow the selected CRS.</div>
     <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
     <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
+    <div class="grid-2" style="margin-bottom:8px;"><div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-secondary" onclick="fetchLulc()">🛰️ Get land cover</button></div><div><label>Land use / cover (field observation)</label><input type="text" id="landUse"></div></div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div>
+        <label>Soil Group (type or pick)</label>
+        <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
+      </div>
+      <div>
+        <label>Target Depth Interval (cm)</label>
+        <input type="text" id="depthInterval" value="60 - 110 cm">
+      </div>
+    </div>
+    <div style="border:2px solid #8EA9DB; border-radius:8px; padding:8px; margin-bottom:8px;"><strong>Soil description (type it here)</strong><div class="grid-2"><div><label>Horizon</label><input type="text" id="mHorizon" placeholder="e.g. Ap, Bt"></div><div><label>Field texture</label><input type="text" id="mTexture" placeholder="e.g. Clay loam"></div><div><label>Munsell colour</label><input type="text" id="mColour" placeholder="e.g. 10YR 3/2"></div><div><label>Field pH</label><input type="text" id="mPh" placeholder="e.g. 6.5"></div></div></div>
+    <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
     <div id="soilBox" style="font-size:12px; margin-top:6px; overflow-x:auto;"></div>
-    <div id="gpsStatus" style="font-size:11px; color:#64748B; margin-top:6px;">Lat/Lon are always WGS 84; Easting/Northing follow the selected CRS.</div>
   </div>
 
   <!-- 4. BOREHOLE GEOMETRY -->
