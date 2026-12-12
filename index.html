@@ -207,18 +207,21 @@
     <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
     <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
     <div class="grid-2" style="margin-bottom:8px;"><div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-secondary" onclick="fetchLulc()">🛰️ Get land cover</button></div><div><label>Land use / cover (field observation)</label><input type="text" id="landUse"></div></div>
-    <div class="grid-2" style="margin-bottom:8px;">
+    <div class="grid-3" style="margin-bottom:8px;">
       <div>
-        <label>Soil Group (type or pick)</label>
+        <label>Reference Soil Group (RSG)</label>
         <input type="text" id="soilUnit" list="wrbList" placeholder="Type or pick a soil group"><datalist id="wrbList"><option value="Acrisols"><option value="Alisols"><option value="Andosols"><option value="Arenosols"><option value="Calcisols"><option value="Cambisols"><option value="Chernozems"><option value="Fluvisols"><option value="Gleysols"><option value="Gypsisols"><option value="Histosols"><option value="Leptosols"><option value="Lixisols"><option value="Luvisols"><option value="Nitisols"><option value="Phaeozems"><option value="Planosols"><option value="Regosols"><option value="Solonchaks"><option value="Solonetz"><option value="Stagnosols"><option value="Umbrisols"><option value="Vertisols"></datalist>
       </div>
       <div>
-        <label>Target Depth Interval (cm)</label>
+        <label>Soil texture</label>
+        <input type="text" id="mTexture" list="texList" placeholder="e.g. Clay loam"><datalist id="texList"><option value="Sand"><option value="Loamy sand"><option value="Sandy loam"><option value="Loam"><option value="Silt loam"><option value="Silt"><option value="Sandy clay loam"><option value="Clay loam"><option value="Silty clay loam"><option value="Sandy clay"><option value="Silty clay"><option value="Clay"></datalist>
+      </div>
+      <div>
+        <label>Soil depth (cm)</label>
         <input type="text" id="depthInterval" value="60 - 110 cm">
       </div>
     </div>
-    <div style="border:2px solid #8EA9DB; border-radius:8px; padding:8px; margin-bottom:8px;"><strong>Soil description (type it here)</strong><div class="grid-2"><div><label>Horizon</label><input type="text" id="mHorizon" placeholder="e.g. Ap, Bt"></div><div><label>Field texture</label><input type="text" id="mTexture" placeholder="e.g. Clay loam"></div><div><label>Munsell colour</label><input type="text" id="mColour" placeholder="e.g. 10YR 3/2"></div><div><label>Field pH</label><input type="text" id="mPh" placeholder="e.g. 6.5"></div></div></div>
-    <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
+        <button type="button" class="btn btn-secondary" onclick="fetchSoil()">🌍 Get SoilGrids soil data</button>
     <div id="soilBox" style="font-size:12px; margin-top:6px; overflow-x:auto;"></div>
   </div>
 
@@ -1334,7 +1337,7 @@ async function sendFullData() {
 <script>
 // SoilGrids 2.0 (ISRIC): modelled 250 m estimates, not a field description
 var soil = null;
-var MANUAL = [['mHorizon', 'Horizon'], ['mTexture', 'Field texture'], ['mColour', 'Munsell colour'], ['mPh', 'Field pH']];
+var MANUAL = [['mTexture', 'Field texture']];
 const SG = 'https://rest.isric.org/soilgrids/v2.0/';
 const SG_PROPS = ['clay', 'sand', 'silt', 'phh2o', 'soc', 'bdod', 'cec'];
 const coordKey = () => `${document.getElementById('latInput').value},${document.getElementById('lonInput').value}`;
@@ -1392,6 +1395,8 @@ async function fetchSoil() {
     });
     const wrb = (cls?.wrb_class_probability || []).map(c => `${c[0]} ${c[1]}%`).join(', ') || cls?.wrb_class_name || 'No data';
     soil = { key, wrb, depth: `${top}-${bottom} cm`, values };
+    const tx = document.getElementById('mTexture');
+    if (!tx.value && values.clay != null && values.sand != null && values.silt != null) tx.value = texture(values.clay, values.sand, values.silt);
     const unit = document.getElementById('soilUnit');
     if (!unit.value && cls?.wrb_class_name) unit.value = `${cls.wrb_class_name} (SoilGrids estimate)`;
     showSoil();
