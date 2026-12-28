@@ -25,6 +25,7 @@ Chrome blocks GPS when the app is opened as a file on the phone, so it must be o
 ## Readings
 - Choose one **Measurement method** per site from the list (Porchet is the default; Van Beers where a water table is present). Only the selected method is submitted.
 - Choose one **Measurement method** per site from the list (Porchet is the default; Van Beers where a water table is present). Only the selected method is submitted.
+- Choose one **Measurement method** per site from the list (Porchet is the default; Van Beers where a water table is present). Only the selected method is submitted.
 - **Porchet:** enter the water height h (cm) measured from the hole bottom. It should decrease with time.
 - **Van Beers:** enter the depth to water (cm). It should decrease as the water rises.
 - All enumerators must use this version, so depth and height readings are not mixed.

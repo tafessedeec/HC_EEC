@@ -1003,6 +1003,7 @@ function exportSiteExcel() {
     'xl/worksheets/sheet4.xml': addBanner(applyCached(XLSX_TEMPLATE['xl/worksheets/sheet4.xml'], vmap), 'A4', hasData(p.readings.VAN_BEERS)) });
   const unused = p.method === 'PORCHET' ? 'VanBeers' : 'Porchet';
   files['xl/workbook.xml'] = files['xl/workbook.xml'].replace(new RegExp(`(<sheet [^>]*name="${unused}"[^>]*state=)"visible"`), '$1"hidden"');
+  markUsedPoints(files);
   const url = URL.createObjectURL(makeZip(files));
   const a = document.createElement('a');
   a.href = url; a.download = `${p.siteId.replace(/[^\w-]+/g, '_')}_${p.method}_${p.surveyDate || 'nodate'}_Workbook.xlsx`;
@@ -1112,6 +1113,31 @@ function fillSheet(xml, rows) {
     return `<c r="${c}${r}"${s} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
   }).join('') + '</row>').join('');
   return xml.replace(/<dimension[^>]*\/>/, '').replace(/<sheetData>[\s\S]*<\/sheetData>/, `<sheetData>${row1}${body}</sheetData>`);
+}
+// Excel charts: points used for K are filled, the rest are plotted hollow
+function markUsedPoints(files) {
+  [['sheet3', 'chart2', 'Porchet', 5, ['C', 'J', 'Q'], ['F', 'M', 'T']], ['sheet4', 'chart3', 'VanBeers', 6, ['C', 'H', 'M'], ['E', 'J', 'O']]].forEach(([sh, ch, name, first, val, flag]) => {
+    const sk = `xl/worksheets/${sh}.xml`, ck = `xl/charts/${ch}.xml`, helper = ['AH', 'AI', 'AJ'];
+    let x = files[sk];
+    const read = ref => { const m = new RegExp(`<c r="${ref}"[^>]*?(?:/>|>(.*?)</c>)`).exec(x), v = m && m[1] && /<v>([^<]*)<\/v>/.exec(m[1]); return v && v[1] !== '' && !isNaN(v[1]) ? +v[1] : null; };
+    const all = [[], [], []], used = [[], [], []], times = [];
+    for (let r = first; r < first + 15; r++) {
+      times.push(read('B' + r));
+      const cells = helper.map((h, k) => {
+        const v = read(val[k] + r), on = read(flag[k] + r) === 1 && v !== null;
+        all[k].push(v); used[k].push(on ? v : null);
+        return `<c r="${h}${r}"${on ? '' : ' t="e"'}><f>IF(${flag[k]}${r}=1,${val[k]}${r},NA())</f><v>${on ? v : '#N/A'}</v></c>`;
+      }).join('');
+      x = x.replace(new RegExp(`(<row r="${r}"[^>]*>)(.*?)</row>`), (m, open, inner) => open + inner + cells + '</row>');
+    }
+    files[sk] = x.replace(/<dimension[^>]*\/>/, '');
+    const num = (col, list) => `<numRef><f>'${name}'!$${col}$${first}:$${col}$${first + 14}</f><numCache><formatCode>General</formatCode><ptCount val="15"/>${list.map((v, i) => v === null ? '' : `<pt idx="${i}"><v>${v}</v></pt>`).join('')}</numCache></numRef>`;
+    const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"', solid = c => `<a:solidFill ${A}><a:srgbClr val="${c}"/></a:solidFill>`;
+    const ser = (i, label, col, list, color, fill, width) => `<ser><idx val="${i}"/><order val="${i}"/><tx><v>${label}</v></tx><spPr><a:ln ${A} w="${width}">${solid(color)}</a:ln></spPr><marker><symbol val="circle"/><size val="${fill === color ? 7 : 5}"/><spPr>${solid(fill)}<a:ln ${A}>${solid(color)}</a:ln></spPr></marker><xVal>${num('B', times)}</xVal><yVal>${num(col, list)}</yVal><smooth val="0"/></ser>`;
+    const COL = ['1F4E78', 'C2410C', '15803D'];
+    const series = COL.map((c, k) => ser(k, `Rep ${k + 1} plotted`, val[k], all[k], c, 'FFFFFF', 6350)).join('') + COL.map((c, k) => ser(k + 3, `Rep ${k + 1} used for K`, helper[k], used[k], c, c, 31750)).join('');
+    files[ck] = files[ck].replace(/<ser>[\s\S]*<\/ser>/, series);
+  });
 }
 const asCell = (c, v, forceText) => (v === '' || v === null || v === undefined) ? null
   : (!forceText && !isNaN(Number(v)) && String(v).trim() !== '') ? [c, 'n', Number(v)] : [c, 's', v];
@@ -1701,11 +1727,15 @@ function hcSvg(m) {
   let s = tx(2, 12, P ? 'h (cm)' : 'y (cm below WT)', 'start');
   for (let k = 0; k <= 4; k++) s += `<line x1="${L}" x2="${W - R}" y1="${y(max * k / 4)}" y2="${y(max * k / 4)}" stroke="#E2E8F0"/>` + tx(L - 4, y(max * k / 4) + 4, (max * k / 4).toFixed(0), 'end');
   for (let t = 0; t <= 1800; t += 300) s += tx(x(t), H - 18, t, 'middle');
+  const calc = P ? calcPorchetRep : calcVanBeersRep;
+  const line = (p, c, w, op) => p.length > 1 ? `<polyline fill="none" stroke="${c}" stroke-width="${w}" opacity="${op}" points="${p.map(q => x(q[0]) + ',' + y(q[1])).join(' ')}"/>` : '';
   sets.forEach((pts, k) => {
     if (!pts.length) return;
-    s += `<polyline fill="none" stroke="${COL[k]}" stroke-width="2" points="${pts.map(q => x(q[0]) + ',' + y(q[1])).join(' ')}"/>` + pts.map(q => `<circle cx="${x(q[0])}" cy="${y(q[1])}" r="3" fill="${COL[k]}"/>`).join('');
+    const inc = new Set(calc(data[k]).rows.filter(r => r.inc).map(r => r.t)), used = pts.filter(q => inc.has(q[0]));
+    s += line(pts, COL[k], 1, 0.3) + line(used, COL[k], 2.5, 1) + pts.map(q => `<circle cx="${x(q[0])}" cy="${y(q[1])}" r="${inc.has(q[0]) ? 3.5 : 2.5}" fill="${inc.has(q[0]) ? COL[k] : '#ffffff'}" stroke="${inc.has(q[0]) ? COL[k] : '#94A3B8'}"/>`).join('');
     s += tx(W - R - 150 + k * 50, T - 6, 'Rep ' + (k + 1), 'start', COL[k]);
   });
+  s += tx(L + 4, H - B - 6, '● used to calculate K    ○ plotted only', 'start');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:600px; display:block; margin:auto;" font-size="10">${s}${tx((L + W - R) / 2, H - 3, 'Time (s)', 'middle')}</svg>`;
 }
 function drawHcChart() {
@@ -1713,7 +1743,7 @@ function drawHcChart() {
   $('chart').innerHTML = hcSvg(currentMethod);
   $('chartNote').textContent = P ? 'Water height h in the hole against time, for each replicate.' : 'Water level y below the water table against time, for each replicate.';
 }
-['recalculateAll', 'renderTable', 'switchRep', 'setMethod'].forEach(n => { const o = window[n]; window[n] = function () { const r = o.apply(this, arguments); drawHcChart(); return r; }; });
+['recalculateAll', 'renderTable', 'switchRep', 'setMethod', 'onDepthInput'].forEach(n => { const o = window[n]; window[n] = function () { const r = o.apply(this, arguments); drawHcChart(); return r; }; });
 drawHcChart();
 </script>
 <script>
@@ -2108,6 +2138,37 @@ setInterval(autoAez, 2500);
   window.addEventListener('online', retry);
   document.addEventListener('focusin', e => { if (e.target.type === 'number') capture(); });
   setTimeout(capture, 2000);
+})();
+</script>
+<script>
+/* licence check: sends only the client ID, never field data */
+(() => {
+  const C = window.PROJECT_CONFIG || {}; if (!C.licenseUrl) return;
+  const KEY = 'licence:' + C.licenseId;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  function show(text, block) {
+    let d = document.getElementById('licBox');
+    if (!text) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.id = 'licBox'; document.body.appendChild(d); }
+    d.textContent = text;
+    d.style.cssText = 'position:fixed;left:0;right:0;z-index:99999;font:600 15px system-ui;text-align:center;' + (block ? 'top:0;bottom:0;padding:40vh 24px 0;background:#0F3D3A;color:#fff' : 'bottom:0;padding:8px;background:#FEF3C7;color:#78350F');
+  }
+  function apply() {
+    const s = read(), now = Date.now();
+    if (!s) return show('Connect to the internet to activate this app.', true);
+    if (!s.ok) return show(s.msg, true);
+    if (s.until && new Date().toISOString().slice(0, 10) > s.until) return show('Licence period has ended. Connect to the internet to check for renewal.', true);
+    if (now - s.at > (C.graceDays || 14) * 864e5 || now < s.at - 864e5) return show('Connect to the internet to recheck the licence.', true);
+    show(s.msg, false);
+  }
+  async function check() {
+    try {
+      const r = await (await fetch(C.licenseUrl + '?id=' + encodeURIComponent(C.licenseId), { cache: 'no-store' })).json();
+      if (typeof r.ok === 'boolean') localStorage.setItem(KEY, JSON.stringify({ ...r, at: Date.now() }));
+    } catch (e) { /* offline: rely on the last answer */ }
+    apply();
+  }
+  apply(); check(); addEventListener('online', check); setInterval(check, 6 * 3600000);
 })();
 </script>
 </body>
