@@ -218,7 +218,7 @@
     <div id="gpsStatus" style="font-size:11px; color:#64748B; margin-top:6px;">Lat/Lon are always WGS 84; Easting/Northing follow the selected CRS.</div>
     <div style="border:1px dashed #64748B; border-radius:8px; padding:8px; margin-top:8px;"><strong>External GPS device (manual, WGS 84)</strong><div class="grid-2"><div><label>Latitude (°)</label><input type="number" step="any" id="extLat"></div><div><label>Longitude (°)</label><input type="number" step="any" id="extLon"></div><div><label>Altitude (masl)</label><input type="number" step="any" id="extAlt"></div><div><label>Device name</label><input type="text" step="any" id="extDevice"></div></div></div>
     <input type="hidden" id="gpsAcc"><input type="hidden" id="gpsTime"><input type="hidden" id="lulcAuto"><input type="hidden" id="lulcKey">
-    <div class="grid-2" style="margin-bottom:8px;"><div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-secondary" onclick="fetchLulc()">🛰️ Get land cover</button></div><div><label>Current land use (field observation)</label><input type="text" id="landUse"></div></div>
+    <div class="grid-2" style="margin-bottom:8px;"><div><label>Land cover from Sentinel-2 (auto)</label><input type="text" id="lulcShow" readonly style="background:#E2E8F0"><button type="button" class="btn btn-secondary" onclick="fetchLulc()">🛰️ Get land cover</button></div></div>
     <div class="grid-3" style="margin-bottom:8px;">
       <div>
         <label>Reference Soil Group (RSG)</label>
@@ -306,6 +306,9 @@
 
     <div id="chart" style="margin-top:8px;"></div>
     <div class="sub" id="chartNote"></div>
+    <div class="rep-extra" id="repExtra0" style="border:1px solid #CBD5E1; border-radius:8px; padding:8px; margin-top:10px;"><strong>Rep 1 field record</strong><div class="grid-2"><div><label>Water source *</label><select id="waterSource1"><option value="">Select</option><option>River</option><option>Spring</option><option>Borehole / well</option><option>Pond / reservoir</option><option>Irrigation canal</option><option>Tap water</option><option>Other</option></select></div><div><label>Water used (L) *</label><input type="number" min="0" step="0.1" inputmode="decimal" id="waterUsed1"></div><div><label>Current land use (field observation) *</label><input type="text" id="landUse1" placeholder="e.g. Cropland, fallow"></div></div></div>
+    <div class="rep-extra" id="repExtra1" style="border:1px solid #CBD5E1; border-radius:8px; padding:8px; margin-top:10px; display:none;"><strong>Rep 2 field record</strong><div class="grid-2"><div><label>Water source *</label><select id="waterSource2"><option value="">Select</option><option>River</option><option>Spring</option><option>Borehole / well</option><option>Pond / reservoir</option><option>Irrigation canal</option><option>Tap water</option><option>Other</option></select></div><div><label>Water used (L) *</label><input type="number" min="0" step="0.1" inputmode="decimal" id="waterUsed2"></div><div><label>Current land use (field observation) *</label><input type="text" id="landUse2" placeholder="e.g. Cropland, fallow"></div></div></div>
+    <div class="rep-extra" id="repExtra2" style="border:1px solid #CBD5E1; border-radius:8px; padding:8px; margin-top:10px; display:none;"><strong>Rep 3 field record</strong><div class="grid-2"><div><label>Water source *</label><select id="waterSource3"><option value="">Select</option><option>River</option><option>Spring</option><option>Borehole / well</option><option>Pond / reservoir</option><option>Irrigation canal</option><option>Tap water</option><option>Other</option></select></div><div><label>Water used (L) *</label><input type="number" min="0" step="0.1" inputmode="decimal" id="waterUsed3"></div><div><label>Current land use (field observation) *</label><input type="text" id="landUse3" placeholder="e.g. Cropland, fallow"></div></div></div>
     <div style="margin-top:10px;">
       <label>Field Notes / Soil Observations (Optional)</label>
       <input type="text" id="fieldNotes" placeholder="e.g., Cracks observed, moist subsoil, clear water">
@@ -399,7 +402,8 @@ function gpsMsg(t, color) {
 
 let gpsWatchId = null, gpsRun = 0;
 const $ = id => document.getElementById(id);
-const EXTRA = ['repName1', 'repName2', 'repName3', 'aezTrad', 'aezMoa', 'tStart', 'tEnd', 'extLat', 'extLon', 'extAlt', 'extDevice', 'gpsAcc', 'gpsTime', 'lulcAuto', 'lulcKey', 'landUse'];
+const EXTRA = ['repName1', 'repName2', 'repName3', 'aezTrad', 'aezMoa', 'tStart', 'tEnd', 'extLat', 'extLon', 'extAlt', 'extDevice', 'gpsAcc', 'gpsTime', 'lulcAuto', 'lulcKey', 'waterSource1', 'waterUsed1', 'landUse1', 'waterSource2', 'waterUsed2', 'landUse2', 'waterSource3', 'waterUsed3', 'landUse3'];
+const joinReps = (p, k) => [...new Set([1, 2, 3].map(i => p[k + i]).filter(Boolean))].join('; ') || p[k] || '';
 function captureGPS() {
   if (!navigator.geolocation) { gpsMsg('This browser has no geolocation support.', '#B91C1C'); return; }
   if (!window.isSecureContext) {
@@ -559,6 +563,7 @@ function switchRep(idx) {
   for (let i = 0; i < 3; i++) {
     document.getElementById(`tabRep${i}`).classList.toggle('active', i === idx);
   }
+  [0, 1, 2].forEach(i => document.getElementById('repExtra' + i).style.display = i === idx ? '' : 'none');
   recalculateAll();
 }
 
@@ -843,7 +848,7 @@ function loadSite(idx) {
   repDepths = s.repDepths || blankReps();
   store = { PORCHET: null, VAN_BEERS: null, ...(s.readings || {}) };
   soil = s.soilGrids || null; showSoil();
-  EXTRA.forEach(id => { $(id).value = s[id] || ''; });
+  EXTRA.forEach(id => { const old = /^(waterSource|landUse)\d$/.exec(id); $(id).value = s[id] || (old && s[old[1]]) || ''; });
   showLulc();
   MANUAL.forEach(([id]) => { document.getElementById(id).value = (s.manualSoil || {})[id] || ''; });
   Object.entries(s.geom || {}).forEach(([id, v]) => { document.getElementById(id).value = v; });
@@ -1220,6 +1225,7 @@ const SAMPLE_SITES = [
 function loadSampleData() {
   const list = getSavedSites();
   const set = (id, v) => { document.getElementById(id).value = v; };
+  EXTRA.filter(id => /^(water|landUse)/.test(id)).forEach(id => set(id, ''));
   SAMPLE_SITES.forEach(x => {
     set('siteId', x.siteId); set('surveyDate', x.date); set('enumName', x.enum); set('soilUnit', x.soil);
     set('depthInterval', x.depth); set('latInput', x.lat); set('lonInput', x.lon); set('altInput', x.alt);
@@ -1445,7 +1451,7 @@ function soilRows(xml, g, man) {
 function extraRows(xml, p) {
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const rows = [['Field location record', ''], ['Time started', p.tStart], ['Time ended', p.tEnd], ['Rep 1 data enumerator', p.repName1], ['Rep 2 data enumerator', p.repName2], ['Rep 3 data enumerator', p.repName3], ['Traditional AEZ', p.aezTrad], ['MoA AEZ (18 major zones)', p.aezMoa], ['GPS accuracy (m)', p.gpsAcc], ['GPS capture time', p.gpsTime], ['External latitude', p.extLat], ['External longitude', p.extLon],
-    ['External altitude (masl)', p.extAlt], ['External device', p.extDevice], ['Current land use', p.landUse], ['Pre-wetting done', p.preWet], ['Pre-wetting duration (min)', p.preWetMin], ['Water source', p.waterSource],
+    ['External altitude (masl)', p.extAlt], ['External device', p.extDevice], ['Pre-wetting done', p.preWet], ['Pre-wetting duration (min)', p.preWetMin], ...[1, 2, 3].flatMap(k => [[`Rep ${k} water source`, p['waterSource' + k]], [`Rep ${k} water used (L)`, p['waterUsed' + k]], [`Rep ${k} current land use`, p['landUse' + k]]]),
     ['Land cover, Sentinel-2 (auto)', p.lulcKey === `${p.latitude},${p.longitude}` ? p.lulcAuto : '']]
     .map((r, i) => `<row r="${52 + i}">` + r.map((v, j) => `<c r="${'AB'[j]}${52 + i}" t="inlineStr"><is><t>${esc(v || '')}</t></is></c>`).join('') + '</row>').join('');
   return xml.replace('</sheetData>', rows + '</sheetData>');
@@ -1644,7 +1650,7 @@ async function submitToProject() {
   const q = queueGet().filter(x => x.id !== p.siteId);
   q.push({ id: p.siteId, soil: currentSoil() ? soilTableRows(currentSoil()).slice(1) : [], wrb: currentSoil() ? currentSoil().wrb : '', filename: p.siteId + '.xlsx', row: (p => ({ 'Profile ID': p.siteId, 'Enumerator': p.enumerator, 'Survey date': p.surveyDate, 'Time started': isoLocal(p.tStart), 'Time ended': isoLocal(p.tEnd), 'Rep 1 enumerator': p.repName1, 'Rep 2 enumerator': p.repName2, 'Rep 3 enumerator': p.repName3, 'Traditional AEZ (field)': p.aezTrad, 'MoA AEZ (field)': p.aezMoa, 'Method': p.method, 'Latitude': p.latitude, 'Longitude': p.longitude, 'Altitude (masl)': p.altitudeMasl, 'GPS accuracy (m)': p.gpsAcc,
     'Ext. latitude': p.extLat, 'Ext. longitude': p.extLon, 'Ext. altitude': p.extAlt, 'RSG': p.soilUnit, 'Soil texture': (p.manualSoil || {}).mTexture, 'Soil depth (cm)': p.depthInterval,
-    'Land cover (Sentinel-2)': p.lulcKey === `${p.latitude},${p.longitude}` ? p.lulcAuto : '', 'Land use (field)': p.landUse, 'Pre-wetting done': p.preWet, 'Pre-wetting duration (min)': p.preWetMin, 'Water source': p.waterSource, 
+    'Land cover (Sentinel-2)': p.lulcKey === `${p.latitude},${p.longitude}` ? p.lulcAuto : '', 'Land use (field)': joinReps(p, 'landUse'), 'Pre-wetting done': p.preWet, 'Pre-wetting duration (min)': p.preWetMin, 'Water source': joinReps(p, 'waterSource'), 'Water source Rep 1': p.waterSource1, 'Land use Rep 1': p.landUse1, 'Water used Rep 1 (L)': p.waterUsed1, 'Water source Rep 2': p.waterSource2, 'Land use Rep 2': p.landUse2, 'Water used Rep 2 (L)': p.waterUsed2, 'Water source Rep 3': p.waterSource3, 'Land use Rep 3': p.landUse3, 'Water used Rep 3 (L)': p.waterUsed3, 
     'K Rep 1 (m/day)': (p.repKs || [])[0], 'K Rep 2 (m/day)': (p.repKs || [])[1], 'K Rep 3 (m/day)': (p.repKs || [])[2], 'Geomean K (m/day)': p.geoMeanK, 'CV (%)': p.cvPercent, 'Class': p.faoClass }))(p), xlsx: await b64(blob) });
   try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) { return alert('Phone storage is full. Submit the waiting sites first.'); }
   say('Sending…'); flushQueue(true);
@@ -2012,7 +2018,7 @@ setInterval(autoAez, 2500);
       const e = el(id); if (!e || !empty(e.value)) return;
       e.classList.add('req-miss'); e.style.outline = '2px solid #DC2626'; out.push({ label, e });
     };
-    [['profileNo', 'Profile number'], ['regionSel', 'Region'], ['surveyDate', 'Survey date'], ['landUse', 'Current land use'], ['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)'], ['waterSource', 'Water source'], ['soilUnit', 'Soil unit (RSG)'],
+    [['profileNo', 'Profile number'], ['regionSel', 'Region'], ['surveyDate', 'Survey date'], ['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)'], ['waterSource1', 'Water source Rep 1'], ['waterUsed1', 'Water used Rep 1 (L)'], ['landUse1', 'Current land use Rep 1'], ['waterSource2', 'Water source Rep 2'], ['waterUsed2', 'Water used Rep 2 (L)'], ['landUse2', 'Current land use Rep 2'], ['waterSource3', 'Water source Rep 3'], ['waterUsed3', 'Water used Rep 3 (L)'], ['landUse3', 'Current land use Rep 3'], ['soilUnit', 'Soil unit (RSG)'],
      ['mTexture', 'Soil texture'], ['depthInterval', 'Soil depth'], ['aezTrad', 'Traditional AEZ'], ['aezMoa', 'MoA agro-ecological zone'],
      ['repName1', 'Rep 1 enumerator'], ['repName2', 'Rep 2 enumerator'], ['repName3', 'Rep 3 enumerator']].forEach(f => need(...f));
     if (empty(el('latInput').value) || empty(el('lonInput').value)) { need('extLat', 'GPS position (phone GPS or external)'); need('extLon', 'External longitude'); }
@@ -2032,6 +2038,7 @@ setInterval(autoAez, 2500);
     const m = missing();
     if (!m.length) return send.apply(this, arguments);
     const first = m.find(x => x.e);
+    const rx = first && first.e.closest('.rep-extra'); if (rx) switchRep(Number(rx.id.slice(-1)));
     if (first) first.e.scrollIntoView({ block: 'center' });
     el('submitMsg').textContent = `Not submitted: ${m.length} required item(s) missing.`;
     alert('Fill these before submitting:\n\n• ' + m.map(x => x.label).join('\n• '));
@@ -2138,12 +2145,12 @@ setInterval(autoAez, 2500);
 </script>
 <script>
 (function () {
-  const F = [['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)'], ['waterSource', 'Water source']], $id = i => document.getElementById(i);
+  const F = [['preWet', 'Pre-wetting done'], ['preWetMin', 'Pre-wetting duration (min)']], $id = i => document.getElementById(i);
   const box = document.createElement('div'); box.className = 'grid-2';
   F.forEach(([id, label]) => { const d = document.createElement('div'); d.innerHTML = '<label>' + label + ' *</label>' + (id === 'preWet' ? '<select id="preWet"><option value="">Select</option><option>Yes</option></select>' : id === 'waterSource'
     ? '<select id="waterSource"><option value="">Select</option><option>River</option><option>Spring</option><option>Borehole / well</option><option>Pond / reservoir</option><option>Irrigation canal</option><option>Tap water</option><option>Other</option></select>'
     : '<input type="number" min="0" step="0.1" inputmode="decimal" id="' + id + '">'); box.appendChild(d); });
-  $id('landUse').parentElement.after(box);
+  $id('lulcShow').parentElement.after(box);
   const top = document.createElement('button'); top.type = 'button'; top.className = 'btn btn-primary'; top.textContent = '+ New Site';
   top.style.cssText = 'display:block;width:100%;margin:8px 0'; top.onclick = () => window.newBlankSite();
   const card = document.querySelector('.card'); card.parentElement.insertBefore(top, card);
