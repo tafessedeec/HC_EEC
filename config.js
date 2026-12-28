@@ -2,7 +2,7 @@
 window.PROJECT_CONFIG = {
   licenseUrl: '',           // provider's licence server /exec address
   licenseId: '',            // this client's ID from the licence sheet
-  serverUrl: '',            // paste the Apps Script web app URL (ends with /exec)
+  serverUrl: 'https://script.google.com/macros/s/AKfycbya4VtASuei5qTOvQVyt92zr-St8QvqdnyluypleWLhHLrzm7ZwcVQxa2jXfKzl3AdqZA/exec',            // paste the Apps Script web app URL (ends with /exec)
   projectName: 'HE_EEC',
   organisation: 'HE_EEC',
   countryCode: 'ET',
