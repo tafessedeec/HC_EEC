@@ -1,4 +1,4 @@
-const CACHE = 'project-app-v7bc-r6';
+const CACHE = 'project-app-v7bc-r7';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'config.js'])));
